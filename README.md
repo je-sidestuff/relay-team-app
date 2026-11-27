@@ -17,7 +17,7 @@ new tabs.
 
 ```
 make build   # create backend venv, install deps, build the frontend
-make run     # start the backend (sqlite, :5000) and the frontend dev server (:3000)
+make run     # start the backend (sqlite, :5100) and the frontend dev server (:3100)
 make test    # run backend tests
 ```
 
