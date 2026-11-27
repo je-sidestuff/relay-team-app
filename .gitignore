@@ -216,3 +216,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node
+node_modules/
+frontend/dist/
+
+# Scratch
+ignored-scratch/*
+!ignored-scratch/.gitkeep
+
+# Local sqlite database for the user model (make run-sqlite)
+backend/data/
+
+# Local build requests (a managing tool's, never committed)
+/.ufabuild

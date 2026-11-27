@@ -1,0 +1,415 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: sans-serif;
+  min-height: 100vh;
+  background-color: #f5f5f5;
+  background-image:
+    radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(180deg, #f8f6f2 0%, #eef1f5 100%);
+  background-size: 18px 18px, 100% 100%;
+  background-attachment: fixed;
+  color: #333;
+}
+
+h1 {
+  text-align: center;
+  padding: 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+button {
+  cursor: pointer;
+  padding: 0.5rem 1.25rem;
+  border: none;
+  border-radius: 4px;
+  font-size: 0.95rem;
+}
+
+.btn-primary {
+  background: #4a90e2;
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: #357abd;
+}
+
+.btn-danger {
+  background: #e24a4a;
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: #bd3535;
+}
+
+.btn-secondary {
+  background: #888;
+  color: #fff;
+}
+
+.btn-secondary:hover {
+  background: #666;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.25rem;
+  padding: 1.25rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.card {
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.card img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+}
+
+.card-body {
+  padding: 0.75rem;
+}
+
+.card-body h3 {
+  margin-bottom: 0.25rem;
+}
+
+.card-body p {
+  color: #666;
+  font-size: 0.9rem;
+  margin-bottom: 0.75rem;
+}
+
+.card-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.modal {
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.5rem;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.modal h2 {
+  margin-bottom: 0.25rem;
+}
+
+.modal input,
+.modal textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.95rem;
+}
+
+.modal textarea {
+  height: 80px;
+  resize: vertical;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.empty {
+  text-align: center;
+  color: #888;
+  margin-top: 3rem;
+  font-size: 1.1rem;
+}
+
+.error {
+  color: #e24a4a;
+  text-align: center;
+  padding: 1rem;
+}
+
+/* Top bar: the panes you may see on the left, who you are on the right */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem 0.5rem 5.5rem;
+  background: #fff;
+  border-bottom: 1px solid #ddd;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* Dark text on a light ground throughout: the robot reads the screen by text. */
+.tab {
+  background: transparent;
+  color: #222;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 0.4rem 0.9rem;
+}
+
+.tab.active {
+  border-bottom-color: #4a90e2;
+  font-weight: bold;
+}
+
+.btn-light {
+  background: #e9e9ee;
+  color: #222;
+  border: 1px solid #bbb;
+}
+
+.btn-light:hover {
+  background: #dcdce4;
+}
+
+.btn-light-danger {
+  background: #fbe3e3;
+  color: #7a1010;
+  border: 1px solid #e0a8a8;
+}
+
+.btn-light-danger:hover {
+  background: #f5cccc;
+}
+
+.user-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #222;
+}
+
+.user-bar form {
+  /* One item per row: the robot reads the screen by OCR line and clicks the
+     middle of a line, so "Not signed in", "Username" and "Password" must each
+     sit on a line of their own (side by side they merge into one line and the
+     click lands on the wrong word). */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #222;
+}
+
+.field.stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.field input,
+.field select {
+  width: 120px;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #aaa;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.user-bar button {
+  padding: 0.35rem 0.9rem;
+}
+
+.panel {
+  list-style: none;
+  max-width: 640px;
+  margin: 1rem auto;
+  padding: 1rem;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  color: #222;
+}
+
+.create-user {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid #eee;
+}
+
+.user-row-name {
+  flex: 1;
+  font-weight: bold;
+}
+
+.boxes li {
+  padding: 0.4rem 0;
+}
+
+.notice {
+  text-align: center;
+  color: #1c5b38;
+  padding: 0.5rem;
+}
+
+.error-inline {
+  color: #e24a4a;
+}
+
+/* Cats: who made them, and the creator's border colour (set inline) */
+.toolbar {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.created-by {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  color: #444;
+  font-size: 0.85rem;
+}
+
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+/* the card's .card img rule sets a 200px cover image: keep thumbnails small */
+.card .created-by .avatar {
+  width: 28px;
+  height: 28px;
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.profile-picture {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.avatar-large,
+.card .avatar-large {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eee;
+  color: #555;
+  font-size: 0.8rem;
+}
+
+.file-button {
+  display: inline-block;
+  padding: 0.4rem 0.9rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.profile textarea {
+  width: 100%;
+  height: 90px;
+  padding: 0.5rem;
+  border: 1px solid #aaa;
+  border-radius: 4px;
+  font-size: 0.95rem;
+  resize: vertical;
+}
+
+.profile .field.stacked {
+  align-items: stretch;
+}
+
+.profile-back {
+  text-align: center;
+  margin: 1rem;
+}
+
+.profile .field select {
+  width: 200px;
+}
+
+/* Dev mode: a green border around the viewport, like UFA's dev mode */
+body.dev-mode::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border: 4px solid #2e9d5b;
+  pointer-events: none;
+  z-index: 200;
+}
+
+.dev-badge {
+  position: fixed;
+  top: 4px;
+  left: 4px;
+  z-index: 201;
+  background: #2e9d5b;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0 0 4px 0;
+}
