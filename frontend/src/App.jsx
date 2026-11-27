@@ -4,6 +4,12 @@ const API = "/api/cats";
 
 // Panes a user can see, and the permission that makes each one exist for them.
 const VIEWS = [
+  { id: "relays", label: "Relays", permission: "view_relays" },
+  { id: "runners", label: "Runners", permission: "view_runners" },
+  { id: "events", label: "Team Events", permission: "view_team_events" },
+  // Profile needs a login rather than a permission; see App.
+  { id: "profile", label: "Profile", login: true },
+  { id: "contact", label: "Contact", permission: "contact_team" },
   { id: "gallery", label: "Gallery", permission: "view_gallery" },
   { id: "litter", label: "Litter Box Room", permission: "view_litter_box" },
   { id: "users", label: "Manage Users", permission: "view_users" },
@@ -524,10 +530,196 @@ function UsersPage({ me, permissions }) {
   );
 }
 
+// A list page (relays, runners or team events) backed by the roster API.
+function RosterPage({ title, path, nameLabel, detailLabel, withWhen, permissions }) {
+  const [items, setItems] = useState([]);
+  const [name, setName] = useState("");
+  const [detail, setDetail] = useState("");
+  const [when, setWhen] = useState("");
+  const [error, setError] = useState(null);
+  const canManage = permissions.includes("manage_roster");
+
+  const load = useCallback(() => {
+    fetch(`/api/${path}`)
+      .then((r) => r.json())
+      .then(setItems);
+  }, [path]);
+  useEffect(load, [load]);
+
+  async function handleAdd(e) {
+    e.preventDefault();
+    setError(null);
+    const r = await fetch(`/api/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, detail, when }),
+    });
+    if (!r.ok) {
+      setError((await r.json()).error || "Could not add");
+      return;
+    }
+    setName("");
+    setDetail("");
+    setWhen("");
+    load();
+  }
+
+  async function handleDelete(id) {
+    await fetch(`/api/roster/${id}`, { method: "DELETE" });
+    load();
+  }
+
+  return (
+    <>
+      <h1>{title}</h1>
+      {canManage && (
+        <form className="panel" onSubmit={handleAdd}>
+          <label className="field stacked">
+            <span>{nameLabel}</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="field stacked">
+            <span>{detailLabel}</span>
+            <input value={detail} onChange={(e) => setDetail(e.target.value)} />
+          </label>
+          {withWhen && (
+            <label className="field stacked">
+              <span>When</span>
+              <input value={when} onChange={(e) => setWhen(e.target.value)} />
+            </label>
+          )}
+          <button type="submit" className="btn-light">
+            Add
+          </button>
+        </form>
+      )}
+      {error && <p className="error">{error}</p>}
+      {items.length === 0 && <p className="notice">Nothing here yet.</p>}
+      <ul className="panel user-list">
+        {items.map((i) => (
+          <li key={i.id} className="user-row">
+            <span className="user-row-name">{i.name}</span>
+            <span className="role-text">
+              {[i.when, i.detail].filter(Boolean).join(" · ")}
+            </span>
+            {canManage && (
+              <button className="btn-light-danger" onClick={() => handleDelete(i.id)}>
+                Delete
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ContactPage({ me, permissions }) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [body, setBody] = useState("");
+  const [notice, setNotice] = useState(null);
+  const [error, setError] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const canRead = permissions.includes("view_messages");
+
+  const load = useCallback(() => {
+    if (canRead)
+      fetch("/api/contact/messages")
+        .then((r) => r.json())
+        .then(setMessages);
+  }, [canRead]);
+  useEffect(load, [load]);
+
+  async function handleSend(e) {
+    e.preventDefault();
+    setNotice(null);
+    setError(null);
+    const r = await fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, body }),
+    });
+    if (!r.ok) {
+      setError((await r.json()).error || "Could not send");
+      return;
+    }
+    setBody("");
+    setNotice("Thanks! Your message was sent to the team.");
+    load();
+  }
+
+  return (
+    <>
+      <h1>Contact</h1>
+      <form className="panel" onSubmit={handleSend}>
+        <label className="field stacked">
+          <span>Your name</span>
+          <input
+            value={name}
+            placeholder={me ? me.username : ""}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className="field stacked">
+          <span>Email</span>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="field stacked">
+          <span>Message</span>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} />
+        </label>
+        <button type="submit" className="btn-light">
+          Send
+        </button>
+      </form>
+      {notice && <p className="notice">{notice}</p>}
+      {error && <p className="error">{error}</p>}
+      {canRead && (
+        <>
+          <h2>Messages</h2>
+          <ul className="panel user-list">
+            {messages.map((m) => (
+              <li key={m.id} className="user-row">
+                <span className="user-row-name">{m.name || "Anonymous"}</span>
+                <span className="role-text">
+                  {m.email} {m.body}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+const ROSTER_PAGES = {
+  relays: {
+    title: "Relays",
+    path: "relays",
+    nameLabel: "Relay",
+    detailLabel: "Legs / lineup",
+  },
+  runners: {
+    title: "Runners",
+    path: "runners",
+    nameLabel: "Runner",
+    detailLabel: "Pace / notes",
+  },
+  events: {
+    title: "Team Events",
+    path: "team-events",
+    nameLabel: "Event",
+    detailLabel: "Where / notes",
+    withWhen: true,
+  },
+};
+
 export default function App() {
   const [devMode, setDevMode] = useState(false);
   const [me, setMe] = useState({ user: null, permissions: [] });
-  const [view, setView] = useState("gallery");
+  const [view, setView] = useState("relays");
 
   useEffect(() => {
     fetch("/api/config")
@@ -542,16 +734,17 @@ export default function App() {
     document.body.classList.toggle("dev-mode", devMode);
   }, [devMode]);
 
-  // Logging in or out always lands on the gallery.
+  // Logging in or out always lands on the first page.
   function handleMe(next) {
     setMe(next);
-    setView("gallery");
+    setView("relays");
   }
 
-  // You only see that a pane exists if your role allows it.
-  const allowed = VIEWS.filter((v) => me.permissions.includes(v.permission));
-  // The profile is reached from the user bar, not a tab: it needs a login, not a permission.
-  const onProfile = me.user && view === "profile";
+  // You only see that a pane exists if your role allows it; Profile needs a login.
+  const allowed = VIEWS.filter((v) =>
+    v.login ? !!me.user : me.permissions.includes(v.permission)
+  );
+  const onProfile = view === "profile" && !!me.user;
   const current = onProfile ? null : allowed.find((v) => v.id === view) || allowed[0];
   const refreshMe = () =>
     fetch("/api/me")
@@ -566,7 +759,12 @@ export default function App() {
           {allowed.map((v) => (
             <button
               key={v.id}
-              className={"tab" + (current && current.id === v.id ? " active" : "")}
+              className={
+                "tab" +
+                ((current && current.id === v.id) || (onProfile && v.id === "profile")
+                  ? " active"
+                  : "")
+              }
               onClick={() => setView(v.id)}
             >
               {v.label}
@@ -575,7 +773,17 @@ export default function App() {
         </nav>
         <UserBar user={me.user} onMe={handleMe} onProfile={() => setView("profile")} />
       </header>
-      {onProfile && <ProfilePage onProfile={refreshMe} onBack={() => setView("gallery")} />}
+      {onProfile && <ProfilePage onProfile={refreshMe} onBack={() => setView("relays")} />}
+      {current && ROSTER_PAGES[current.id] && (
+        <RosterPage
+          key={current.id + (me.user ? me.user.id : "visitor")}
+          {...ROSTER_PAGES[current.id]}
+          permissions={me.permissions}
+        />
+      )}
+      {current && current.id === "contact" && (
+        <ContactPage key={me.user ? me.user.id : "visitor"} me={me.user} permissions={me.permissions} />
+      )}
       {/* keyed by user: who you are decides which cats you see */}
       {current && current.id === "gallery" && (
         <GalleryPage key={me.user ? me.user.id : "visitor"} permissions={me.permissions} />

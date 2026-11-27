@@ -22,6 +22,12 @@ from werkzeug.security import check_password_hash, generate_password_hash
 # The view_* permissions decide which panes a user can even see exist; the cat_*
 # ones decide what they can do with cats.
 PERMISSIONS = (
+    "view_relays",        # the Relays page
+    "view_runners",       # the Runners page
+    "view_team_events",   # the Team Events page
+    "contact_team",       # send a message on the Contact page
+    "manage_roster",      # add and delete relays, runners and team events
+    "view_messages",      # read the messages sent through Contact
     "view_gallery",       # the cat gallery
     "view_litter_box",    # the litter box room pane
     "view_users",         # the manage users pane (the list of users)
@@ -31,12 +37,15 @@ PERMISSIONS = (
     "cat_shower",         # choose, when creating a cat, who may see it
     "cat_seer",           # see the cats that were limited to cat seers
 )
+_PUBLIC = ["view_relays", "view_runners", "view_team_events", "contact_team", "view_gallery"]
 ROLES = {
-    "user": ["view_gallery"],
-    "caretaker": ["view_gallery", "view_litter_box"],
-    "colourist": ["view_gallery", "cat_colourer"],
-    "shower": ["view_gallery", "cat_shower"],
-    "seer": ["view_gallery", "cat_seer"],
+    "user": list(_PUBLIC),
+    # runs the roster, reads messages
+    "coach": _PUBLIC + ["manage_roster", "view_messages"],
+    "caretaker": _PUBLIC + ["view_litter_box"],
+    "colourist": _PUBLIC + ["cat_colourer"],
+    "shower": _PUBLIC + ["cat_shower"],
+    "seer": _PUBLIC + ["cat_seer"],
     # everything except managing user privileges
     "manager": [p for p in PERMISSIONS if p != "manage_privileges"],
     "admin": list(PERMISSIONS),
@@ -71,6 +80,7 @@ DEV_USERS = [
     ("testuser", "bigsecret", "user"),
     ("devadmin", "adminsecret", "admin"),
     ("testmanager", "managersecret", "manager"),
+    ("testcoach", "coachsecret", "coach"),
     ("testcolourist", "colourersecret", "colourist"),
     ("testshower", "showersecret", "shower"),
     ("testseer", "seersecret", "seer"),
@@ -86,6 +96,14 @@ _CAT_SELECT = (
     "SELECT id, name, description, image_url, owner_id, owner_name,"
     " border_colour, visibility, created_at FROM cats"
 )
+
+# The roster: relays, runners and team events share one table, told apart by
+# kind. `detail` is free text (a relay's legs, a runner's pace, an event's note).
+KINDS = ("relay", "runner", "event")
+_ENTRY_COLUMNS = ("id", "kind", "name", "detail", "when_text", "created_by", "created_at")
+_ENTRY_SELECT = "SELECT id, kind, name, detail, when_text, created_by, created_at FROM entries"
+_MESSAGE_COLUMNS = ("id", "name", "email", "body", "user_id", "created_at")
+_MESSAGE_SELECT = "SELECT id, name, email, body, user_id, created_at FROM messages"
 
 # Columns added after the first release; an older database gets the ones it lacks.
 _ADDED_USER_COLUMNS = [
@@ -136,6 +154,26 @@ class _SqlStore:
             " owner_name TEXT NOT NULL DEFAULT '',"
             " border_colour TEXT NOT NULL DEFAULT '',"
             " visibility TEXT NOT NULL DEFAULT 'everyone',"
+            f" created_at {self._real} NOT NULL DEFAULT 0)"
+        )
+
+        self._run(
+            "CREATE TABLE IF NOT EXISTS entries ("
+            f" id {self._pk},"
+            " kind TEXT NOT NULL,"
+            " name TEXT NOT NULL,"
+            " detail TEXT NOT NULL DEFAULT '',"
+            " when_text TEXT NOT NULL DEFAULT '',"
+            " created_by TEXT NOT NULL DEFAULT '',"
+            f" created_at {self._real} NOT NULL DEFAULT 0)"
+        )
+        self._run(
+            "CREATE TABLE IF NOT EXISTS messages ("
+            f" id {self._pk},"
+            " name TEXT NOT NULL DEFAULT '',"
+            " email TEXT NOT NULL DEFAULT '',"
+            " body TEXT NOT NULL,"
+            " user_id INTEGER,"
             f" created_at {self._real} NOT NULL DEFAULT 0)"
         )
 
@@ -222,6 +260,45 @@ class _SqlStore:
 
     def cat_delete(self, cat_id):
         self._run(self._q("DELETE FROM cats WHERE id = ?"), (cat_id,))
+
+    # ---- roster entries ----
+    def entry_list(self, kind):
+        return self._rows(
+            f"{_ENTRY_SELECT} WHERE kind = ? ORDER BY id", (kind,), cols=_ENTRY_COLUMNS
+        )
+
+    def entry_get(self, entry_id):
+        return self._row(f"{_ENTRY_SELECT} WHERE id = ?", (entry_id,), cols=_ENTRY_COLUMNS)
+
+    def entry_create(self, kind, name, detail, when_text, created_by, created_at):
+        self._run(
+            self._q(
+                "INSERT INTO entries (kind, name, detail, when_text, created_by, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)"
+            ),
+            (kind, name, detail, when_text, created_by, created_at),
+        )
+        return self._row(
+            f"{_ENTRY_SELECT} WHERE kind = ? ORDER BY id DESC", (kind,), cols=_ENTRY_COLUMNS
+        )
+
+    def entry_delete(self, entry_id):
+        self._run(self._q("DELETE FROM entries WHERE id = ?"), (entry_id,))
+
+    # ---- contact messages ----
+    def message_list(self):
+        return self._rows(
+            f"{_MESSAGE_SELECT} ORDER BY created_at DESC, id DESC", cols=_MESSAGE_COLUMNS
+        )
+
+    def message_create(self, name, email, body, user_id, created_at):
+        self._run(
+            self._q(
+                "INSERT INTO messages (name, email, body, user_id, created_at)"
+                " VALUES (?, ?, ?, ?, ?)"
+            ),
+            (name, email, body, user_id, created_at),
+        )
 
 
 class SqliteUserStore(_SqlStore):

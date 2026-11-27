@@ -362,5 +362,93 @@ def delete_cat(cat_id):
     return "", 204
 
 
+# ---- Relays, runners, team events, contact -----------------------------------
+# One roster table (see users.KINDS). Anyone with the page's view permission
+# reads it; manage_roster adds and removes entries.
+
+ROSTER_PAGES = {
+    "relays": ("relay", "view_relays"),
+    "runners": ("runner", "view_runners"),
+    "team-events": ("event", "view_team_events"),
+}
+
+
+def entry_payload(e):
+    return {
+        "id": e["id"],
+        "name": e["name"],
+        "detail": e["detail"],
+        "when": e["when_text"],
+        "created_by": e["created_by"],
+    }
+
+
+def _register_roster(path, kind, permission):
+    def list_view():
+        return jsonify([entry_payload(e) for e in user_store.entry_list(kind)])
+
+    def create_view():
+        if "manage_roster" not in current_permissions():
+            return jsonify({"error": "requires manage_roster"}), 403
+        body = request.get_json(silent=True) or {}
+        name = (body.get("name") or "").strip()
+        if not name:
+            return jsonify({"error": "a name is required"}), 400
+        user = current_user()
+        entry = user_store.entry_create(
+            kind, name, body.get("detail", ""), body.get("when", ""),
+            user["username"] if user else "", time.time(),
+        )
+        return jsonify(entry_payload(entry)), 201
+
+    app.add_url_rule(f"/api/{path}", f"list_{kind}", require(permission)(list_view))
+    app.add_url_rule(
+        f"/api/{path}", f"create_{kind}", require(permission)(create_view), methods=["POST"]
+    )
+
+
+for _path, (_kind, _perm) in ROSTER_PAGES.items():
+    _register_roster(_path, _kind, _perm)
+
+
+@app.delete("/api/roster/<int:entry_id>")
+@require("manage_roster")
+def delete_entry(entry_id):
+    if not user_store.entry_get(entry_id):
+        abort(404)
+    user_store.entry_delete(entry_id)
+    return "", 204
+
+
+@app.post("/api/contact")
+@require("contact_team")
+def send_contact():
+    body = request.get_json(silent=True) or {}
+    text = (body.get("body") or "").strip()
+    if not text:
+        return jsonify({"error": "a message is required"}), 400
+    user = current_user()
+    user_store.message_create(
+        (body.get("name") or (user["username"] if user else "")).strip(),
+        (body.get("email") or "").strip(),
+        text,
+        user["id"] if user else None,
+        time.time(),
+    )
+    return jsonify({"ok": True}), 201
+
+
+@app.get("/api/contact/messages")
+@require("view_messages")
+def list_messages():
+    return jsonify(
+        [
+            {"id": m["id"], "name": m["name"], "email": m["email"], "body": m["body"],
+             "created_at": m["created_at"]}
+            for m in user_store.message_list()
+        ]
+    )
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

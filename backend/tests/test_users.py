@@ -6,6 +6,7 @@ os.environ["DB_ADAPTER"] = "sqlite"
 os.environ["DB_PATH"] = ":memory:"
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+import users  # noqa: E402
 from app import app  # noqa: E402
 
 
@@ -21,7 +22,8 @@ def test_dev_mode_and_login_logout():
     assert c.get("/api/config").get_json() == {"dev_mode": True}
     me = c.get("/api/me").get_json()
     assert me["user"] is None
-    assert me["permissions"] == ["view_gallery"]  # visitors get the default role
+    assert me["permissions"] == users.permissions_for("user")  # visitors get the default role
+    assert "view_relays" in me["permissions"] and "manage_roster" not in me["permissions"]
     bad = c.post("/api/login", json={"username": "testuser", "password": "x"})
     assert bad.status_code == 401
     r = c.post("/api/login", json={"username": "testuser", "password": "bigsecret"})
@@ -43,7 +45,8 @@ def test_all_seeded_users_log_in():
 
 def test_seeded_roles():
     perms = lambda c: set(c.get("/api/me").get_json()["permissions"])  # noqa: E731
-    assert perms(login("testuser", "bigsecret")) == {"view_gallery"}
+    assert perms(login("testuser", "bigsecret")) == set(users.permissions_for("user"))
+    assert "manage_roster" in perms(login("testcoach", "coachsecret"))
     mgr = perms(login("testmanager", "managersecret"))
     assert "manage_users" in mgr and "manage_privileges" not in mgr
     assert "manage_privileges" in perms(login("devadmin", "adminsecret"))
@@ -202,3 +205,31 @@ def test_a_cat_outlives_its_creator():
     again = admin.get(f"/api/cats/{cat['id']}").get_json()
     assert again["created_by"]["username"] == "gone"
     admin.delete(f"/api/cats/{cat['id']}")
+
+
+# ---- relay team pages ------------------------------------------------------
+
+
+def test_roster_pages_are_public_to_read_and_coach_managed():
+    anon = app.test_client()
+    for path in ("relays", "runners", "team-events"):
+        assert anon.get(f"/api/{path}").status_code == 200
+        assert anon.post(f"/api/{path}", json={"name": "x"}).status_code == 403
+    coach = login("testcoach", "coachsecret")
+    r = coach.post("/api/runners", json={"name": "Sam", "detail": "5:00/km"})
+    assert r.status_code == 201 and r.get_json()["created_by"] == "testcoach"
+    assert coach.post("/api/relays", json={"name": " "}).status_code == 400
+    ev = coach.post("/api/team-events", json={"name": "Regionals", "when": "2027-03-01"})
+    assert any(e["name"] == "Regionals" for e in anon.get("/api/team-events").get_json())
+    assert coach.delete(f"/api/roster/{ev.get_json()['id']}").status_code == 204
+    assert coach.delete(f"/api/roster/{r.get_json()['id']}").status_code == 204
+    assert login("testuser", "bigsecret").delete("/api/roster/1").status_code == 403
+
+
+def test_contact_is_open_to_all_but_only_coaches_read_it():
+    anon = app.test_client()
+    assert anon.post("/api/contact", json={"body": ""}).status_code == 400
+    assert anon.post("/api/contact", json={"body": "Hi!", "name": "Pat"}).status_code == 201
+    assert anon.get("/api/contact/messages").status_code == 403
+    msgs = login("testcoach", "coachsecret").get("/api/contact/messages").get_json()
+    assert msgs[0]["body"] == "Hi!" and msgs[0]["name"] == "Pat"
